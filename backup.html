@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clovity Backup Dashboard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg-base: #F5F6F8;
+      --bg-surface: #FFFFFF;
+      --bg-nav: #1A1D23;
+      --txt-primary: #0F1117;
+      --txt-muted: #6B7280;
+      --border-light: #E5E7EB;
+      --border-faint: #F0F1F3;
+      --accent: #378ADD;
+    }
+
+    [data-theme="dark"] {
+      --bg-base: #0F1117;
+      --bg-surface: #1A1D23;
+      --bg-nav: #111318;
+      --txt-primary: #F0F1F3;
+      --txt-muted: #9CA3AF;
+      --border-light: #2D3139;
+      --border-faint: #1E2128;
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg-base);
+      color: var(--txt-primary);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 13px;
+    }
+
+    /* TOP NAV */
+    .top-header {
+      background: var(--bg-nav);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 52px;
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      border-bottom: 1px solid rgba(255, 255, 255, .07);
+    }
+
+    .top-header-title {
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .top-header-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .theme-btn {
+      background: transparent;
+      border: 0.5px solid rgba(255, 255, 255, .2);
+      border-radius: 7px;
+      color: rgba(255, 255, 255, .6);
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .theme-btn:hover {
+      color: #fff;
+      border-color: rgba(255, 255, 255, .4);
+    }
+
+    /* OVERVIEW STRIP — always visible, outside tabs */
+    .overview-strip {
+      background: var(--bg-surface);
+      border-bottom: 1.5px solid var(--border-light);
+      padding: 16px 24px 14px;
+    }
+
+    .overview-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .overview-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .page-title {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .page-subtitle {
+      font-size: 12px;
+      color: var(--txt-muted);
+      margin-top: 2px;
+    }
+
+    /* METRICS */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .metrics:last-child {
+      margin-bottom: 0;
+    }
+
+    .metric {
+      background: var(--bg-base);
+      border: 0.5px solid var(--border-light);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: var(--txt-muted);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      font-size: 24px;
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .metric-sub {
+      font-size: 11px;
+      color: var(--txt-muted);
+      margin-top: 4px;
+    }
+
+    /* TAB SWITCHER */
+    .tab-switcher {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg-surface);
+      border-bottom: 1.5px solid var(--border-light);
+      position: sticky;
+      top: 52px;
+      z-index: 100;
+    }
+
+    .tab-btn {
+      padding: 14px 0;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--txt-muted);
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      border-bottom: 3px solid transparent;
+      transition: color .15s, border-color .15s, background .15s;
+    }
+
+    .tab-btn:hover {
+      color: var(--txt-primary);
+      background: var(--bg-base);
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: var(--bg-base);
+    }
+
+    /* TAB PANELS */
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    /* AGC EMPTY STATE */
+    .agc-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 400px;
+      gap: 14px;
+      color: var(--txt-muted);
+      text-align: center;
+      padding: 40px 24px;
+    }
+
+    .agc-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      background: rgba(55, 138, 221, .12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 4px;
+    }
+
+    .agc-empty h2 {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--txt-primary);
+    }
+
+    .agc-empty p {
+      font-size: 13px;
+      max-width: 360px;
+      line-height: 1.7;
+    }
+
+    /* MAIN CONTENT */
+    .main-content {
+      padding: 16px;
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* CARDS */
+    .card {
+      background: var(--bg-surface);
+      border: 0.5px solid var(--border-light);
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .card-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--txt-muted);
+      margin-bottom: 10px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .section-gap {
+      margin-bottom: 12px;
+    }
+
+    /* SECTION HEADERS inside tab */
+    .section-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 2rem 0 14px;
+    }
+
+    .section-header:first-child {
+      margin-top: 0;
+    }
+
+    /* FILTERS */
+    .filters {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .filter-label {
+      font-size: 11px;
+      color: var(--txt-muted);
+    }
+
+    select,
+    input[type="text"] {
+      background: var(--bg-surface);
+      border: 0.5px solid var(--border-light);
+      border-radius: 6px;
+      color: var(--txt-primary);
+      font-size: 12px;
+      padding: 5px 8px;
+    }
+
+    select:focus,
+    input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    /* LEGEND */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--txt-muted);
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    /* BADGES */
+    .badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 20px;
+      display: inline-block;
+    }
+
+    .badge-active {
+      background: #D1FAE5;
+      color: #065F46;
+    }
+
+    .badge-inactive {
+      background: #FEE2E2;
+      color: #991B1B;
+    }
+
+    .badge-comm {
+      background: #FEF3C7;
+      color: #92400E;
+    }
+
+    .badge-eval {
+      background: #EDE9FE;
+      color: #5B21B6;
+    }
+
+    .badge-free {
+      background: #E0F2FE;
+      color: #075985;
+    }
+
+    /* TABLE */
+    .tbl-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      min-width: 480px;
+    }
+
+    th {
+      text-align: left;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--txt-muted);
+      padding: 6px 8px;
+      border-bottom: 0.5px solid var(--border-light);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 6px 8px;
+      border-bottom: 0.5px solid var(--border-faint);
+      vertical-align: middle;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:hover td {
+      background: var(--border-faint);
+    }
+
+    /* PILLS */
+    .summary-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: .5rem .9rem;
+      border-radius: 10px;
+      border: 0.5px solid var(--border-light);
+      background: var(--bg-surface);
+      min-width: 140px;
+    }
+
+    .pill-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .pill-body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pill-count {
+      font-size: 18px;
+      font-weight: 500;
+      line-height: 1;
+    }
+
+    .pill-label {
+      font-size: 11px;
+      color: var(--txt-muted);
+      margin-top: 2px;
+    }
+
+    /* APP TAGS */
+    .app-tag-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .app-tag {
+      font-size: 11px;
+      padding: 2px 9px;
+      border-radius: 20px;
+      font-weight: 500;
+      background: #E6F1FB;
+      color: #0C447C;
+    }
+
+    /* RESPONSIVE */
+    @media (max-width:900px) {
+      .metrics {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width:600px) {
+      .top-header {
+        padding: 0 14px;
+      }
+
+      .top-header-title {
+        font-size: 13px;
+      }
+
+      .theme-btn span {
+        display: none;
+      }
+
+      .overview-strip {
+        padding: 12px 14px 10px;
+      }
+
+      .main-content {
+        padding: 10px;
+      }
+
+      .metrics {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .metric {
+        padding: 10px 12px;
+      }
+
+      .metric-value {
+        font-size: 20px;
+      }
+
+      .tab-btn {
+        font-size: 13px;
+        padding: 11px 0;
+      }
+
+      .section-header {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .filters select {
+        font-size: 11px;
+        padding: 4px 6px;
+      }
+
+      .pill {
+        min-width: 120px;
+      }
+    }
+
+    @media (max-width:400px) {
+      .metrics {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header class="top-header">
+    <div class="top-header-title">
+      <div class="top-header-dot"></div>
+      Dashboard
+    </div>
+    <button class="theme-btn" id="themeBtn">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="8" cy="8" r="3" />
+        <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.5 3.5l1.4 1.4M11.1 11.1l1.4 1.4M3.5 12.5l1.4-1.4M11.1 4.9l1.4-1.4" />
+      </svg>
+      <span>Toggle theme</span>
+    </button>
+  </header>
+
+  <section class="overview-strip">
+    <div class="overview-inner">
+      <h2 class="page-title" style="margin-bottom: 12px;">Summary Metrics</h2>
+      <div class="metrics" id="ov-metrics"></div>
+      <div class="metrics" id="ov-metrics2"></div>
+    </div>
+  </section>
+
+  <div class="tab-switcher">
+    <button class="tab-btn active" id="tab-cloud" onclick="switchTab('cloud')">Cloud</button>
+    <button class="tab-btn" id="tab-agc" onclick="switchTab('agc')">AGC</button>
+  </div>
+
+  <div class="tab-panel active" id="panel-cloud">
+    <div class="main-content">
+
+      <div class="overview-top">
+        <div>
+          <h1 class="page-title">Overview</h1>
+          <p class="page-subtitle">All-up license health across apps and companies</p>
+        </div>
+        <div class="filters">
+          <span class="filter-label">Type</span>
+          <select id="ov-filterType">
+            <option value="all">All types</option>
+            <option value="EVALUATION">Evaluation</option>
+            <option value="COMMERCIAL">Commercial</option>
+            <!-- <option value="FREE">Free</option> -->
+          </select>
+          <span class="filter-label">Status</span>
+          <select id="ov-filterStatus">
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2 section-gap">
+        <div class="card">
+          <h3 class="card-title">License type breakdown</h3>
+          <div id="ov-leg-type" class="legend"></div>
+          <div style="position:relative;height:150px;"><canvas id="ov-typeChart"></canvas></div>
+        </div>
+        <div class="card">
+          <h3 class="card-title">Status distribution</h3>
+          <div id="ov-leg-status" class="legend"></div>
+          <div style="position:relative;height:150px;"><canvas id="ov-statusChart"></canvas></div>
+        </div>
+      </div>
+      <div class="grid-2 section-gap">
+        <div class="card">
+          <h3 class="card-title">Jira vs Confluence</h3>
+          <div id="ov-leg-prod" class="legend"></div>
+          <div style="position:relative;height:150px;"><canvas id="ov-prodChart"></canvas></div>
+        </div>
+        <div class="card">
+          <h3 class="card-title">Licenses by app</h3>
+          <div id="ov-leg-app" class="legend"></div>
+          <div style="position:relative;height:150px;"><canvas id="ov-appChart"></canvas></div>
+        </div>
+      </div>
+
+      <h3 class="card-title" style="margin:1.25rem 0 .6rem;">Active and Inactive — Organic Users</h3>
+      <div class="grid-2 section-gap">
+        <div class="card">
+          <h3 class="card-title">Active Licenses (9)</h3>
+          <div id="ov-leg-s2active" class="legend"></div>
+          <div style="position:relative;height:200px;"><canvas id="ov-s2activeChart"></canvas></div>
+        </div>
+        <div class="card">
+          <h3 class="card-title">Inactive Licenses (4)</h3>
+          <div id="ov-leg-s2inactive" class="legend"></div>
+          <div style="position:relative;height:200px;"><canvas id="ov-s2inactiveChart"></canvas></div>
+        </div>
+      </div>
+      <div class="card section-gap">
+        <h3 class="card-title" style="margin-bottom:.75rem;">Active Users — Detail</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>App</th>
+                <th>Company</th>
+                <th>Type</th>
+                <th>Tier</th>
+                <th>Product</th>
+                <th>Edition</th>
+              </tr>
+            </thead>
+            <tbody id="s2-active-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card section-gap">
+        <h3 class="card-title" style="margin-bottom:.75rem;">Inactive Users — Detail</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>App</th>
+                <th>Company</th>
+                <th>Type</th>
+                <th>Tier</th>
+                <th>Product</th>
+                <th>Edition</th>
+              </tr>
+            </thead>
+            <tbody id="s2-inactive-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="section-header">
+        <div>
+          <h1 class="page-title">Analytics</h1>
+          <p class="page-subtitle">Per-app, billing cycle and Cloud app breakdown</p>
+        </div>
+        <div class="filters">
+          <span class="filter-label">Product</span>
+          <select id="an-filterProd">
+            <option value="all">All products</option>
+            <option value="Jira">Jira</option>
+            <option value="Confluence">Confluence</option>
+          </select>
+          <span class="filter-label">App</span>
+          <select id="an-filterApp">
+            <option value="all">All</option>
+          </select>
+        </div>
+      </div>
+      <div class="metrics section-gap" id="an-metrics"></div>
+      <div class="summary-pills" id="an-cloud-pills"></div>
+
+      <div class="grid-2 section-gap">
+
+        <div class="card">
+          <h3 class="card-title">Cloud apps — license count</h3>
+          <p style="font-size:11.5px;color:var(--txt-muted);margin-bottom:8px;">Each bar = total licenses for that cloud
+            app (monthly / free billing only)</p>
+          <div id="an-leg-cloud" class="legend"></div>
+          <div style="position:relative;" id="an-cloudWrap"><canvas id="an-cloudChart"></canvas></div>
+          <div style="margin-top:12px;border-top:0.5px solid var(--border-faint);padding-top:10px;">
+            <div
+              style="font-size:11px;font-weight:500;color:var(--txt-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;">
+              Cloud apps</div>
+            <div class="app-tag-grid" id="an-cloud-app-tags"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">Parent product edition</h3>
+          <div id="an-leg-edition" class="legend"></div>
+          <div style="position:relative;height:200px;"><canvas id="an-editionChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card section-gap">
+        <h3 class="card-title" style="margin-bottom:.6rem;">All licenses — filterable table</h3>
+        <div style="margin-bottom:.75rem;">
+          <input type="text" id="an-tableSearch" placeholder="Search company or app…"
+            style="width:100%;max-width:280px;">
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th>App</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Product</th>
+                <th>Edition</th>
+              </tr>
+            </thead>
+            <tbody id="an-licTbody"></tbody>
+          </table>
+        </div>
+        <p id="an-tableCount" style="font-size:11px;color:var(--txt-muted);margin-top:.5rem;"></p>
+      </div>
+
+      <div class="card section-gap">
+  <h3 class="card-title" style="margin-bottom: .6rem;">Churned Customer</h3>
+  <div style="margin-bottom: .75rem;">
+    <input type="text" id="an-tableSearch2" placeholder="Search company or app…"
+      style="width: 100%; max-width: 280px;">
+  </div>
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>App Name</th>
+          <th>Company</th>
+          <th>Country</th>
+          <th>Technical Contact</th>
+          <th>Cloudsite Hostname</th>
+          <th>Start Date</th>
+        </tr>
+      </thead>
+      <tbody id="an-churnTbody"></tbody>
+    </table>
+  </div>
+  <p id="an-churnTableCount" style="font-size: 11px; color: var(--txt-muted); margin-top: .5rem;"></p>
+</div>
+
+    </div>
+  </div>
+
+  <div class="tab-panel" id="panel-agc">
+    <div class="agc-empty">
+      <div class="agc-icon">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#378ADD" stroke-width="1.8">
+          <rect x="3" y="3" width="18" height="18" rx="3" />
+          <path d="M9 9h6M9 12h6M9 15h4" />
+        </svg>
+      </div>
+      <h2>AGC Data</h2>
+      <p>AGC-related overview, analytics, and trends will appear here. Connect your AGC data source to get started.</p>
+    </div>
+  </div>
+
+  <script>
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      document.getElementById('panel-' + tab).classList.add('active');
+    }
+    document.getElementById('themeBtn').addEventListener('click', () => {
+      document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    });
+  </script>
+
+  <script>
+    (function () {
+      const rows = [{ "company": "itdserverrts", "label": "Content Formatting Macros: Tabs Navigation Visibility CSS", "product": "Confluence", "edition": "Premium", "billing": "", "licType": "Evaluation", "status": "active", "region": "Unknown", "country": "Unknown", "tier": "Evaluation"},{ "company": "synovatelinebeat", "label": "Content Formatting Macros: Tabs Navigation Visibility CSS", "product": "Confluence", "edition": "Standard", "billing": "", "licType": "Evaluation", "status": "active", "region": "Americas", "country": "United State of America", "tier": "Evaluation"},{ "company": "onthemove2009", "label": "Content Formatting Macros: Tabs Navigation Visibility CSS", "product": "Confluence", "edition": "Free", "billing": "", "licType": "Commercial", "status": "active", "region": "Americas", "country": "Canada", "tier": "5 Users"},{ "company": "mail2harini16", "label": "Content Formatting Macros: Tabs Navigation Visibility CSS", "product": "Confluence", "edition": "Free", "billing": "", "licType": "Commercial", "status": "inactive", "region": "Unknown", "country": "Unknown", "tier": "1 Users"},{ "company": "actionlife", "label": "Dashboard Templates, Charts, Graphs & Reports for Jira", "product": "Jira", "edition": "Free", "billing": "", "licType": "Evaluation", "status": "active", "region": "Americas", "country": "United state of Americas", "tier": "Evaluation"},{ "company": "temaautomazioni", "label": "Dashboard Templates, Charts, Graphs & Reports for Jira", "product": "Jira", "edition": "Free", "billing": "", "licType": "Evaluation", "status": "active", "region": "Unknown", "country": "Unknown", "tier": "Evaluation"},{ "company": "taylorcorp1", "label": "Dashboard Templates, Charts, Graphs & Reports for Jira", "product": "Jira", "edition": "Premium", "billing": "", "licType": "Commercial", "status": "active", "region": "Americas", "country": "United state of Americas", "tier": "600 users"},{ "company": "jotainfo", "label": "Dashboard Templates, Charts, Graphs & Reports for Jira", "product": "Jira", "edition": "Standard", "billing": "", "licType": "Evaluation", "status": "inactive", "region": "Americas", "country": "Brazil", "tier": "Evaluation"},{ "company": "uniteddigitals", "label": "Time Tracking, Resource Planning & Project Management", "product": "Jira", "edition": "Free", "billing": "", "licType": "Evaluation", "status": "active", "region": "Unknown", "country": "Unknown", "tier": "Evaluation"},{ "company": "maartendegraef342-1767713699615", "label": "Time Tracking, Resource Planning & Project Management", "product": "Jira", "edition": "Free", "billing": "", "licType": "Commercial", "status": "active", "region": "Unknown", "country": "Unknown", "tier": "1 Users"},{ "company": "leic", "label": "Reports, Charts, Templates,CQL & Export for Confluence", "product": "Confluence", "edition": "Standard", "billing": "", "licType": "Evaluation", "status": "active", "region": "Unknown", "country": "Unknown", "tier": "Evaluation"}];
+      
+      rows.forEach((r, i) => { 
+        r.id = i + 1; 
+      });
+
+      const byApp = {"Content Formatting Macros: Tabs Navigation Visibility CSS": 2, "Dashboard Templates, Charts, Graphs & Reports for Jira": 2,"Reports, Charts, Templates, CQL & Export for Confluence": 1,"Time Tracking, Resource Planning & Project Management": 2,};
+      window.ClovityData = { rows, byApp };
+      window.ClovityAppColors = ['#378ADD', '#7F77DD', '#1D9E75', '#BA7517'];
+    })();
+
+    const D = window.ClovityData;
+    const COLORS = window.ClovityAppColors;
+    let allCharts = {};
+
+    const shortNames = { 'Content Formatting Macros: Tabs Navigation Visibility CSS': 'Content Formatting Macros', 'Dashboard Templates, Charts, Graphs & Reports for Jira': 'Dashboard Templates', 'Reports, Charts, Templates, CQL & Export for Confluence': 'Reports & CQL Confluence', 'Time Tracking, Resource Planning & Project Management': 'Time Tracking',};
+    const sn = n => shortNames[n] || n;
+
+    const S2 = {
+      active: [{ app: 'Content Formatting Macros: Tabs Navigation Visibility CSS', company: 'itdserverrts', licType: 'EVALUATION', tier: 'Evaluation', product: 'Confluence', edition: 'Premium' }, { app: 'Content Formatting Macros: Tabs Navigation Visibility CSS', company: 'synovatelinebeat', licType: 'EVALUATION', tier: 'Evaluation', product: 'Confluence', edition: 'Standard' }, { app: 'Content Formatting Macros: Tabs Navigation Visibility CSS', company: 'onthemove2009', licType: 'COMMERCIAL', tier: '5 Users', product: 'Confluence', edition: 'Free' }, { app: 'Dashboard Templates, Charts, Graphs & Reports for Jira', company: 'actionlife', licType: 'EVALUATION', tier: 'Evaluation', product: 'Jira', edition: 'Free' }, { app: 'Dashboard Templates, Charts, Graphs & Reports for Jira', company: 'temaautomazioni', licType: 'EVALUATION', tier: 'Evaluation', product: 'Jira', edition: 'Free' }, { app: 'Dashboard Templates, Charts, Graphs & Reports for Jira', company: 'taylorcorp1', licType: 'COMMERCIAL', tier: '600 Users', product: 'Jira', edition: 'Premium' }, { app: 'Reports, Charts, Templates, CQL & Export for Confluence', company: 'leic', licType: 'EVALUATION', tier: 'Evaluation', product: 'Confluence', edition: 'Standard' },{ app: 'Time Tracking, Resource Planning & Project Management', company: 'maartendegraef342-1767713699615', licType: 'COMMERCIAL', tier: '1 Users', product: 'Jira', edition: 'Free' } ,{ app: 'Time Tracking, Resource Planning & Project Management', company: 'uniteddigitals', licType: 'EVALUATION', tier: 'Evaluation', product: 'Jira', edition: 'Free' }],
+      inactive: [{ app: 'Content Formatting Macros: Tabs Navigation Visibility CSS', company: 'mail2harini16', licType: 'COMMERCIAL', tier: '1 Users', product: 'Confluence', edition: 'Free' }, { app: 'Dashboard Templates, Charts, Graphs & Reports for Jira', company: 'jotainfo', licType: 'EVALUATION', tier: 'Evaluation', product: 'Jira', edition: 'Standard'}]
+    };
+
+    function mkLegend(id, labels, colors) { const el = document.getElementById(id); if (!el) return; el.innerHTML = labels.filter(l => l && String(l).trim()).map((l, i) => `<span class="legend-item"><span class="legend-swatch" style="background:${colors[i % colors.length]}"></span>${l}</span>`).join(''); }
+    function cnt(rows, key) { return rows.reduce((a, r) => { const v = r[key]; if (v && String(v).trim()) a[v] = (a[v] || 0) + 1; return a; }, {}); }
+    function badgeFor(val, type) { if (type === 'status') return `<span class="badge badge-${val}">${val}</span>`; if (type === 'licType') { const cls = val === 'COMMERCIAL' ? 'comm' : val === 'FREE' ? 'free' : 'eval'; return `<span class="badge badge-${cls}">${val}</span>`; } return val; }
+
+    /* OVERVIEW METRICS */
+    function renderOverviewMetrics(rows) {
+      const co = new Set(rows.map(r => r.company)).size;
+      const active = rows.filter(r => (r.status || '').toLowerCase() === 'active').length;
+      
+      // Update AGC hardcoded to 0
+      document.getElementById('ov-metrics').innerHTML = [['Total licenses', rows.length, 'across all apps'], ['Active licenses', active, 'Organic'], ['InActive licenses', rows.length - active, 'Organic'], ['AGC', 0, 'paid AGC']].map(([l, v, s]) => `<div class="metric"><div class="metric-label">${l}</div><div class="metric-value">${v}</div><div class="metric-sub">${s}</div></div>`).join('');
+    }
+
+    /* OVERVIEW CHARTS */
+    function renderOverviewCharts(rows) {
+      ['ov-typeChart', 'ov-statusChart', 'ov-prodChart', 'ov-appChart'].forEach(id => { if (allCharts[id]) { allCharts[id].destroy(); delete allCharts[id]; } });
+      const tc = cnt(rows, 'licType'), tl = Object.keys(tc), tv = Object.values(tc);
+      const tColors = ['#378ADD', '#BA7517', '#1D9E75', '#E24B4A'];
+      const lm = {
+        'EVALUATION': { 'title': '⏱ Evaluation — Free Trial', 'lines': ['7 to 30 day trial period', 'No payment required', 'Company is testing the app', 'May convert to paid after trial'] },
+        'COMMERCIAL': { 'title': '⭐ Commercial — Paid Customer', 'lines': ['Trial successfully converted to paid', 'Active billing subscription', 'Billed Monthly or Annually', 'Includes maintenance window'] },
+        'FREE': { 'title': '🆓 Free — No Cost Plan', 'lines': ['Permanent free tier', 'Limited features or users', 'No trial expiry', 'No billing required'] },
+      };
+      mkLegend('ov-leg-type', tl, tColors);
+      
+      allCharts['ov-typeChart'] = new Chart(document.getElementById('ov-typeChart'), { 
+        type: 'doughnut', 
+        data: { 
+          labels: tl, 
+          datasets: [{ data: tv, backgroundColor: tColors, borderWidth: 1, borderColor: 'transparent' }] 
+        }, 
+        options: { 
+          responsive: true, 
+          maintainAspectRatio: false, 
+          plugins: { 
+            legend: { display: false }, 
+            tooltip: { 
+              backgroundColor: '#1A1D23', 
+              titleColor: '#fff', 
+              bodyColor: 'rgba(255,255,255,.8)', 
+              borderColor: 'rgba(255,255,255,.12)', 
+              borderWidth: 1, 
+              padding: 12, 
+              cornerRadius: 8, 
+              callbacks: { 
+                title: function(context) {
+                  const label = context[0].label || '';
+                  const meta = lm[label.toUpperCase()];
+                  return meta ? meta.title : label;
+                }, 
+                label: function(context) {
+                  return '  ' + context.formattedValue + ' licenses';
+                }, 
+                afterLabel: function(context) {
+                  const label = context.label || '';
+                  const meta = lm[label.toUpperCase()];
+                  if (meta && meta.lines) {
+                    return ['', ...meta.lines.map(l => '  • ' + l)];
+                  }
+                  return [];
+                } 
+              } 
+            } 
+          } 
+        } 
+      });
+
+      const sc = cnt(rows, 'status'), sl = Object.keys(sc), sv = Object.values(sc);
+      mkLegend('ov-leg-status', sl, sl.map(l => l.toLowerCase() === 'active' ? '#1D9E75' : '#E24B4A'));
+      allCharts['ov-statusChart'] = new Chart(document.getElementById('ov-statusChart'), { type: 'pie', data: { labels: sl, datasets: [{ data: sv, backgroundColor: sl.map(l => l.toLowerCase() === 'active' ? '#1D9E75' : '#E24B4A'), borderWidth: 1, borderColor: 'transparent' }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+      const pc = cnt(rows, 'product'), pl = Object.keys(pc), pv = Object.values(pc);
+      mkLegend('ov-leg-prod', pl, ['#378ADD', '#7F77DD']);
+      allCharts['ov-prodChart'] = new Chart(document.getElementById('ov-prodChart'), { type: 'doughnut', data: { labels: pl, datasets: [{ data: pv, backgroundColor: ['#378ADD', '#7F77DD'], borderWidth: 1, borderColor: 'transparent' }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+      const ac = {}; rows.forEach(r => { if (r.label && r.label.trim()) ac[r.label] = (ac[r.label] || 0) + 1; });
+      const al = Object.keys(ac).sort((a, b) => ac[b] - ac[a]), av = al.map(k => ac[k]);
+      mkLegend('ov-leg-app', al.map(sn), COLORS);
+      allCharts['ov-appChart'] = new Chart(document.getElementById('ov-appChart'), { type: 'bar', data: { labels: al.map(sn), datasets: [{ data: av, backgroundColor: COLORS, borderRadius: 4 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { color: 'rgba(128,128,128,.1)' }, ticks: { font: { size: 10 } } }, y: { ticks: { font: { size: 10 } } } } } });
+    }
+
+    /* ANALYTICS */
+    const globalBillingMap = {}; D.rows.forEach(r => { if (!globalBillingMap[r.label]) globalBillingMap[r.label] = { annual: 0 }; if (r.billing === 'ANNUAL') globalBillingMap[r.label].annual++; });
+    const cloudAppSet = new Set(Object.keys(globalBillingMap).filter(l => globalBillingMap[l].annual === 0));
+    function populateAnAppDropdown() { const sel = document.getElementById('an-filterApp'); sel.innerHTML = '<option value="all">All</option>' + [...cloudAppSet].sort().map(l => `<option value="${l}">${sn(l)}</option>`).join(''); }
+    function filteredAnalytics() { const prod = document.getElementById('an-filterProd').value, appLabel = document.getElementById('an-filterApp').value, query = document.getElementById('an-tableSearch').value.toLowerCase(); return D.rows.filter(r => { if (!cloudAppSet.has(r.label)) return false; if (prod !== 'all' && r.product !== prod) return false; if (appLabel !== 'all' && r.label !== appLabel) return false; if (query && !r.company.toLowerCase().includes(query) && !r.label.toLowerCase().includes(query)) return false; return true; }); }
+    function renderAnalytics(rows) {
+      ['an-cloudChart', 'an-billingChart', 'an-editionChart'].forEach(id => { if (allCharts[id]) { allCharts[id].destroy(); delete allCharts[id]; } });
+      const monthly = rows.filter(r => r.billing === 'MONTHLY').length, free = rows.filter(r => !r.billing && (r.licType || '').toUpperCase() !== 'COMMERCIAL').length, prem = rows.filter(r => r.edition === 'Premium').length, apps = new Set(rows.map(r => r.label)).size;
+      document.getElementById('an-metrics').innerHTML = [['Monthly billing', monthly, 'MONTHLY licenses'], ['Free tier', free, 'free licenses'], ['Premium edition', prem, `${Math.round(prem / (rows.length || 1) * 100)}% of filtered`], ['Unique apps', apps, 'cloud products']].map(([l, v, s]) => `<div class="metric"><div class="metric-label">${l}</div><div class="metric-value">${v}</div><div class="metric-sub">${s}</div></div>`).join('');
+      const cloudMap = {}; rows.forEach(r => { if (!cloudMap[r.label]) cloudMap[r.label] = { total: 0 }; cloudMap[r.label].total++; });
+      const cloudLabels = Object.keys(cloudMap).sort((a, b) => cloudMap[b].total - cloudMap[a].total);
+      document.getElementById('an-cloud-pills').innerHTML = `<div class="pill"><div class="pill-dot" style="background:#378ADD"></div><div class="pill-body"><span class="pill-count">${cloudLabels.length}</span><span class="pill-label">Cloud apps</span></div></div><div class="pill"><div class="pill-dot" style="background:#1D9E75"></div><div class="pill-body"><span class="pill-count">${rows.length}</span><span class="pill-label">Total licenses</span></div></div>`;
+      document.getElementById('an-cloud-app-tags').innerHTML = cloudLabels.map(a => `<span class="app-tag">${sn(a)}</span>`).join('') || '<span style="font-size:12px;color:var(--txt-muted)">None</span>';
+      document.getElementById('an-cloudWrap').style.height = Math.max(160, cloudLabels.length * 38 + 40) + 'px';
+      mkLegend('an-leg-cloud', [`Cloud apps (${cloudLabels.length})`], ['#378ADD']);
+      allCharts['an-cloudChart'] = new Chart(document.getElementById('an-cloudChart'), { type: 'bar', data: { labels: cloudLabels.map(sn), datasets: [{ data: cloudLabels.map(l => cloudMap[l].total), backgroundColor: '#378ADD', borderRadius: 3 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { color: 'rgba(128,128,128,.1)' }, ticks: { font: { size: 10 } } }, y: { ticks: { font: { size: 10 } } } } } });
+      const bc = cnt(rows, 'billing'), bl = Object.keys(bc), bv = Object.values(bc);
+      mkLegend('an-leg-billing', bl, ['#378ADD', '#D85A30', '#888780']);
+      allCharts['an-billingChart'] = new Chart(document.getElementById('an-billingChart'), { type: 'pie', data: { labels: bl, datasets: [{ data: bv, backgroundColor: ['#378ADD', '#D85A30', '#888780'], borderWidth: 1, borderColor: 'transparent' }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+      const ec = cnt(rows, 'edition'), el = Object.keys(ec).sort(), ev = el.map(k => ec[k]);
+      mkLegend('an-leg-edition', el, ['#7F77DD', '#378ADD', '#888780', '#1D9E75']);
+      allCharts['an-editionChart'] = new Chart(document.getElementById('an-editionChart'), { type: 'bar', data: { labels: el, datasets: [{ data: ev, backgroundColor: ['#7F77DD', '#378ADD', '#888780', '#1D9E75'], borderRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { grid: { color: 'rgba(128,128,128,.1)' } } } } });
+      
+      // Original licenses table (removed Date)
+      document.getElementById('an-licTbody').innerHTML = rows.slice(0, 200).map(r => `<tr><td>${r.company}</td><td>${sn(r.label)}</td><td>${badgeFor((r.licType || '').toUpperCase(), 'licType')}</td><td>${badgeFor(r.status, 'status')}</td><td>${r.product}</td><td>${r.edition}</td></tr>`).join('');
+      document.getElementById('an-tableCount').textContent = `Showing ${Math.min(rows.length, 200)} of ${rows.length} records`;
+    }
+
+    /* S2 CHARTS */
+    function renderS2Charts() {
+      ['ov-s2activeChart', 'ov-s2inactiveChart'].forEach(id => { if (allCharts[id]) { allCharts[id].destroy(); delete allCharts[id]; } });
+      const cba = arr => arr.reduce((m, r) => { m[r.app] = (m[r.app] || 0) + 1; return m; }, {});
+      const aMap = cba(S2.active), iMap = cba(S2.inactive);
+      const aL = Object.keys(aMap).map(sn), aV = Object.values(aMap), iL = Object.keys(iMap).map(sn), iV = Object.values(iMap);
+      const bc = ['#378ADD', '#7F77DD', '#1D9E75', '#BA7517', '#E24B4A', '#D85A30', '#888780'];
+      const sc = { x: { grid: { color: 'rgba(128,128,128,.08)' }, ticks: { font: { size: 10 } } }, y: { grid: { color: 'rgba(128,128,128,.08)' }, ticks: { stepSize: 1 } } };
+      mkLegend('ov-leg-s2active', aL, bc); mkLegend('ov-leg-s2inactive', iL, bc);
+      allCharts['ov-s2activeChart'] = new Chart(document.getElementById('ov-s2activeChart'), { type: 'bar', data: { labels: aL, datasets: [{ data: aV, backgroundColor: bc.slice(0, aL.length), borderRadius: 5 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: sc } });
+      allCharts['ov-s2inactiveChart'] = new Chart(document.getElementById('ov-s2inactiveChart'), { type: 'bar', data: { labels: iL, datasets: [{ data: iV, backgroundColor: bc.slice(0, iL.length), borderRadius: 5 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: sc } });
+      document.getElementById('s2-active-tbody').innerHTML = S2.active.map(r => `<tr><td>${sn(r.app)}</td><td>${r.company}</td><td>${badgeFor((r.licType || '').toUpperCase(), 'licType')}</td><td>${r.tier}</td><td>${r.product}</td><td>${r.edition}</td></tr>`).join('');
+      document.getElementById('s2-inactive-tbody').innerHTML = S2.inactive.map(r => `<tr><td>${sn(r.app)}</td><td>${r.company}</td><td>${badgeFor((r.licType || '').toUpperCase(), 'licType')}</td><td>${r.tier}</td><td>${r.product}</td><td>${r.edition}</td></tr>`).join('');
+    }
+
+    /* INIT */
+    function ovFiltered() {
+      const s = document.getElementById('ov-filterStatus').value.toLowerCase();
+      const t = document.getElementById('ov-filterType').value.toUpperCase();
+      
+      return D.rows.filter(r => {
+        const matchStatus = s === 'all' || (r.status || '').toLowerCase() === s;
+        const matchType = t === 'ALL' || (r.licType || '').toUpperCase() === t;
+        return matchStatus && matchType;
+      });
+    }
+
+    const churnData = [
+  {
+    appName: "Content Formatting Macros: Tabs Navigation Visibility CSS",
+    company: "daopay",
+    country: "Austria",
+    technicalContact: "michael.nussbaumer Nussbaumer <br/> michael.nussbaumer@daopay.com",
+    cloudSiteHostname: "daopay.atlassian.net",
+    startDate: "2026-03-27"
+  }
+  // Add more churned objects here as needed
+];
+
+// 2. Add these functions to your <script> section
+function renderChurnTable() {
+  const query = document.getElementById('an-tableSearch2').value.toLowerCase();
+  const tbody = document.getElementById('an-churnTbody');
+  const countLabel = document.getElementById('an-churnTableCount');
+
+  // Filter logic
+  const filteredChurn = churnData.filter(r => 
+    r.company.toLowerCase().includes(query) || 
+    r.appName.toLowerCase().includes(query)
+  );
+
+  // Rendering logic
+  tbody.innerHTML = filteredChurn.map(r => `
+    <tr>
+      <td style="max-width:200px;">${sn(r.appName)}</td>
+      <td>${r.company}</td>
+      <td>${r.country}</td>
+      <td style="font-size:11px; color:var(--txt-muted);">${r.technicalContact}</td>
+      <td><a href="https://${r.cloudSiteHostname}" target="_blank" style="color:var(--accent); text-decoration:none;">${r.cloudSiteHostname}</a></td>
+      <td>${r.startDate}</td>
+    </tr>
+  `).join('');
+
+  countLabel.textContent = `Showing ${filteredChurn.length} churned records`;
+}
+
+// 3. Add the Event Listener and Initial Call in your INIT section
+document.getElementById('an-tableSearch2').addEventListener('input', renderChurnTable);
+
+    document.getElementById('ov-filterStatus').addEventListener('change', () => { const r = ovFiltered(); renderOverviewMetrics(r); renderOverviewCharts(r); });
+    document.getElementById('ov-filterType').addEventListener('change', () => { const r = ovFiltered(); renderOverviewMetrics(r); renderOverviewCharts(r); });
+    
+    populateAnAppDropdown();
+    document.getElementById('an-filterProd').addEventListener('change', () => renderAnalytics(filteredAnalytics()));
+    document.getElementById('an-filterApp').addEventListener('change', () => renderAnalytics(filteredAnalytics()));
+    document.getElementById('an-tableSearch').addEventListener('input', () => renderAnalytics(filteredAnalytics()));
+
+    renderOverviewMetrics(D.rows);
+    renderOverviewCharts(D.rows);
+    renderAnalytics(filteredAnalytics());
+    renderS2Charts();
+    // Call this inside your final initialization block
+    renderChurnTable();
+  </script>
+</body>
+
+</html>
